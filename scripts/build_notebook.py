@@ -169,8 +169,8 @@ def main() -> None:
         for kind, src in CELLS
     ]
     nb["metadata"]["kernelspec"] = {
-        "name": "python3",
-        "display_name": "Python 3",
+        "name": "log-opt",
+        "display_name": "log-opt (uv)",
         "language": "python",
     }
     out = ROOT / "notebooks" / "backtest.ipynb"
