@@ -74,3 +74,22 @@ def test_metrics_max_drawdown() -> None:
     m = metrics(wealth, turnover=0.0)
     assert m["max_drawdown"] == pytest.approx(-0.25)
     assert m["final_wealth"] == pytest.approx(1.0)
+
+
+def test_all_strategies_share_a_start_date() -> None:
+    p = make_prices(n_days=1000, n_assets=3)
+    bh = run_backtest(p, strategy="buy_and_hold", window_years=2)
+    lo = run_backtest(p, strategy="log_optimal", window_years=2, w_max=0.6)
+    assert bh.wealth.index[0] == lo.wealth.index[0]
+    assert bh.wealth.index[0] >= p.index[0] + pd.DateOffset(years=2)
+    assert len(bh.wealth) == len(lo.wealth)
+
+
+def test_rebalance_count_daily_vs_threshold() -> None:
+    p = make_prices(n_days=300, n_assets=3)
+    daily = run_backtest(p, strategy="equal_weight", threshold=0.0, window_years=0)
+    thr = run_backtest(p, strategy="equal_weight", threshold=0.05, window_years=0)
+    bh = run_backtest(p, strategy="buy_and_hold", window_years=0)
+    assert daily.n_rebalances == len(daily.wealth)
+    assert 1 <= thr.n_rebalances < daily.n_rebalances
+    assert bh.n_rebalances == 1

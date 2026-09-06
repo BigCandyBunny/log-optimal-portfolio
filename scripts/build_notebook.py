@@ -47,7 +47,8 @@ from logopt.estimate import log_returns
 from logopt.optimize import log_optimal_exact
 from logopt.selection import greedy_forward_select
 
-PARQUET_PATH = ROOT / "data" / "synthetic.parquet"  # replace with the IBKR file
+# yfinance slice of the ten; swap for the IBKR export
+PARQUET_PATH = ROOT / "data" / "selected_yf.parquet"
 WINDOW_YEARS, FRACTION, W_MAX, THRESHOLD, COST_BP = 5, 0.5, 0.3, 0.05, 10.0
 plt.rcParams["figure.figsize"] = (11, 4)""",
     ),

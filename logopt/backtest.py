@@ -36,19 +36,23 @@ class BacktestResult:
     wealth: pd.Series
     weights: pd.DataFrame
     turnover: float
+    n_rebalances: int
     metrics: dict[str, float]
 
 
-def metrics(wealth: pd.Series, turnover: float) -> dict[str, float]:
+def metrics(
+    wealth: pd.Series, turnover: float, n_rebalances: int = 0
+) -> dict[str, float]:
     """Summary statistics of a wealth path.
 
     Args:
         wealth: Wealth indexed by date, starting near 1.
         turnover: Total one-way turnover over the path.
+        n_rebalances: Number of rebalance events.
 
     Returns:
         Dict with final_wealth, cagr, log_growth_annual, vol_annual,
-        max_drawdown, turnover_annual.
+        max_drawdown, turnover_annual, rebalances_annual.
 
     Author: Leif Naess
     """
@@ -65,6 +69,7 @@ def metrics(wealth: pd.Series, turnover: float) -> dict[str, float]:
         else 0.0,
         "max_drawdown": float(dd.min()),
         "turnover_annual": float(turnover / years) if years > 0 else 0.0,
+        "rebalances_annual": float(n_rebalances / years) if years > 0 else 0.0,
     }
 
 
@@ -92,7 +97,8 @@ def run_backtest(
     Args:
         prices: Wide close panel.
         strategy: One of STRATEGIES.
-        window_years: Trailing estimation window for log_optimal (0 = all past).
+        window_years: Trailing estimation window for log_optimal; all strategies
+            start trading once it has elapsed (0 = start immediately).
         fraction: Kelly fraction for log_optimal.
         w_max: Per-asset cap for log_optimal.
         threshold: Max drift before rebalancing (0 = rebalance daily).
@@ -117,8 +123,10 @@ def run_backtest(
     cost = cost_bp / 1e4
     cols = list(rets.columns) + [CASH]
 
+    # Every strategy is measured from the same date: the end of the first
+    # estimation window, so buy-and-hold does not get a head start on log_optimal.
     start = dates[0]
-    if strategy == "log_optimal" and window_years > 0:
+    if window_years > 0:
         start = prices.index[0] + pd.DateOffset(years=window_years)
         if start > dates[-1]:
             raise BacktestError(f"{window_years}y window exceeds available history")
@@ -133,10 +141,16 @@ def run_backtest(
     w_cur[-1] = 1.0  # all cash until the strategy starts
     target = w_cur.copy()
     turnover = 0.0
+    n_rebalances = 0
     value = 1.0
 
     for i, d in enumerate(dates):
-        if strategy in ("buy_and_hold", "equal_weight") and i == 0:
+        started = d >= start
+        if (
+            strategy in ("buy_and_hold", "equal_weight")
+            and started
+            and target[-1] == 1.0
+        ):
             target = np.r_[np.full(n, 1.0 / n), 0.0]
         elif strategy == "log_optimal" and d in refits:
             hist = prices.loc[: d - pd.Timedelta(days=1)]
@@ -149,36 +163,39 @@ def run_backtest(
             except OptimizationError as exc:
                 raise BacktestError(f"refit failed at {d.date()}: {exc}") from exc
             target = w.reindex(cols).to_numpy()
-        elif strategy == "universal" and uni_path is not None:
+        elif strategy == "universal" and uni_path is not None and started:
             target = np.r_[uni_path.iloc[i].to_numpy(), 0.0]
 
         drift = np.abs(w_cur - target).max()
-        rebalance = strategy != "buy_and_hold" and (
-            i == 0 or drift > threshold or (threshold == 0.0 and drift > 1e-12)
+        first_day = started and w_cur[-1] == 1.0 and target[-1] < 1.0
+        rebalance = first_day or (
+            strategy != "buy_and_hold"
+            and (drift > threshold or (threshold == 0.0 and drift > 1e-12))
         )
-        if strategy == "buy_and_hold" and i == 0:
-            rebalance = True
         if rebalance:
             traded = 0.5 * np.abs(target - w_cur).sum()
             turnover += traded
+            n_rebalances += 1
             value *= 1.0 - cost * traded
             w_cur = target.copy()
 
-        applied[i] = w_cur if d >= start else np.nan
+        applied[i] = w_cur if started else np.nan
         gross = 1.0 + np.r_[rets.iloc[i].to_numpy(), 0.0]
         growth = float(w_cur @ gross)
         value *= growth
         w_cur = w_cur * gross / growth
         wealth[i] = value
 
-    wealth_s = pd.Series(wealth, index=dates, name=strategy)
-    weights = pd.DataFrame(applied, index=dates, columns=cols)
+    keep = dates >= start
+    wealth_s = pd.Series(wealth[keep], index=dates[keep], name=strategy)
+    weights = pd.DataFrame(applied[keep], index=dates[keep], columns=cols)
     return BacktestResult(
         strategy=strategy,
         wealth=wealth_s,
         weights=weights,
         turnover=turnover,
-        metrics=metrics(wealth_s, turnover),
+        n_rebalances=n_rebalances,
+        metrics=metrics(wealth_s, turnover, n_rebalances),
     )
 
 
