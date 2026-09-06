@@ -3,6 +3,8 @@
 Author: Leif Naess
 """
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -83,3 +85,19 @@ def test_kelly_closed_form_caps_leverage() -> None:
     sigma = np.diag([0.0001, 0.0004])
     f = kelly_closed_form(mu, sigma, r_f=0.0, fraction=1.0, w_max=100.0, lev_max=1.0)
     assert f.sum() == pytest.approx(1.0)
+
+
+def test_log_optimal_solves_flat_objective_without_warning() -> None:
+    # Ten assets, five years of daily returns with realistic scale: the case
+    # that tripped OPTIMAL_INACCURATE at default Clarabel tolerances.
+    rng = np.random.default_rng(7)
+    n, t = 10, 1256
+    market = rng.normal(0, 1, t)
+    z = 0.5 * market[:, None] + np.sqrt(0.75) * rng.normal(0, 1, (t, n))
+    rets = pd.DataFrame(
+        rng.uniform(0.0002, 0.0012, n) + rng.uniform(0.012, 0.03, n) * z
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        w = log_optimal_exact(rets, w_max=0.3)
+    assert w.sum() == pytest.approx(1.0, abs=1e-6)

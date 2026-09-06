@@ -48,8 +48,14 @@ def log_optimal_exact(returns: pd.DataFrame, w_max: float = 0.3) -> pd.Series:
     objective = cp.Maximize(cp.sum(cp.log(1 + x @ w)) / len(x))
     constraints = [cp.sum(w) == 1, w >= 0, w <= w_max]  # pyright: ignore[reportArgumentType]
     problem = cp.Problem(objective, constraints)  # pyright: ignore[reportArgumentType]
+    # The growth surface is flat near the optimum (a 1e-3 weight move changes
+    # growth by ~1e-7), so Clarabel's default 1e-8 tolerances occasionally stall
+    # in floating-point noise and report OPTIMAL_INACCURATE. 1e-6 clears every
+    # window on ten years of daily data and moves weights by < 3e-3.
     try:
-        problem.solve(solver=cp.CLARABEL)
+        problem.solve(
+            solver=cp.CLARABEL, tol_gap_abs=1e-6, tol_gap_rel=1e-6, tol_feas=1e-6
+        )
     except cp.SolverError as exc:
         raise OptimizationError(f"solver failed: {exc}") from exc
     if problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or w.value is None:
