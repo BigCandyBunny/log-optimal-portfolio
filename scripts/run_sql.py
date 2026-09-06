@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import logging
 import re
+from datetime import date
 from pathlib import Path
 
 from logopt.bq import DATASET, BQError, fetch, project_id, run_scripts, sql_files
@@ -30,6 +31,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--from", dest="first", default="01")
     ap.add_argument("--to", dest="last", default="08")
+    ap.add_argument(
+        "--as-of",
+        default=date.today().isoformat(),
+        help="selection cutoff YYYY-MM-DD; rows after it are ignored (default today)",
+    )
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
@@ -43,6 +49,11 @@ def main() -> None:
     ]
     if not files:
         raise BQError(f"no scripts in range {args.first}..{args.last}")
+    as_of = date.fromisoformat(args.as_of)
+    client.query(
+        f"CREATE OR REPLACE TABLE {DATASET}.params AS SELECT DATE '{as_of}' AS as_of"
+    ).result()
+    logger.info("selection as of %s", as_of)
     run_scripts(client, files)
 
     sel = fetch(
@@ -58,7 +69,12 @@ def main() -> None:
         f"FROM {DATASET}.backtest_ew",
     )
 
-    md = ["# Selected tickers", "", sel.to_markdown(index=False, floatfmt=".4f"), ""]
+    md = [
+        f"# Selected tickers as of {as_of}",
+        "",
+        sel.to_markdown(index=False, floatfmt=".4f"),
+        "",
+    ]
     md += [
         "## Highest pairwise correlations",
         "",
@@ -71,7 +87,7 @@ def main() -> None:
         ew.to_markdown(index=False),
         "",
     ]
-    doc = ROOT / "docs" / "selected_tickers.md"
+    doc = ROOT / "docs" / f"selected_tickers_{as_of}.md"
     doc.parent.mkdir(exist_ok=True)
     doc.write_text("\n".join(md))
     print("\n".join(md))

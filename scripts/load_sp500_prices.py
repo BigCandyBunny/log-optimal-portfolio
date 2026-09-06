@@ -12,6 +12,8 @@ import argparse
 import logging
 from pathlib import Path
 
+import pandas as pd
+
 from logopt.bq import DATASET, load_table, project_id, run_scripts
 from logopt.sp500 import constituents, download
 
@@ -28,16 +30,29 @@ def main() -> None:
     ap.add_argument("--start", default="2012-01-01")
     ap.add_argument("--out", default=str(ROOT / "data" / "sp500_prices.parquet"))
     ap.add_argument("--no-bq", action="store_true", help="only write the parquet")
+    ap.add_argument(
+        "--from-parquet",
+        action="store_true",
+        help="skip the download and load the existing --out file",
+    )
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
-    tickers = constituents()
-    logger.info("%d constituents", len(tickers))
-    df = download(tickers, start=args.start)
     out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(out, index=False)
-    logger.info("wrote %s: %d rows, %d tickers", out, len(df), df["ticker"].nunique())
+    if args.from_parquet:
+        df = pd.read_parquet(out)
+        logger.info(
+            "read %s: %d rows, %d tickers", out, len(df), df["ticker"].nunique()
+        )
+    else:
+        tickers = constituents()
+        logger.info("%d constituents", len(tickers))
+        df = download(tickers, start=args.start)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(out, index=False)
+        logger.info(
+            "wrote %s: %d rows, %d tickers", out, len(df), df["ticker"].nunique()
+        )
 
     if args.no_bq:
         return

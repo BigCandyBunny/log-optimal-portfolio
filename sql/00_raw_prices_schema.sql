@@ -11,5 +11,8 @@ CREATE TABLE IF NOT EXISTS logopt.raw_prices (
   volume        FLOAT64,
   dollar_volume FLOAT64           -- close * volume
 )
-PARTITION BY date
+PARTITION BY DATE_TRUNC(date, MONTH)
 CLUSTER BY ticker;
+
+-- Selection as-of date; overwritten by scripts/run_sql.py --as-of.
+CREATE TABLE IF NOT EXISTS logopt.params (as_of DATE NOT NULL);

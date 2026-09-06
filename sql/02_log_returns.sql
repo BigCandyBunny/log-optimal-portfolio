@@ -5,6 +5,7 @@ SELECT ticker, date,
 FROM logopt.raw_prices
 WHERE ticker IN (SELECT ticker FROM logopt.universe)
   AND close IS NOT NULL
+  AND date <= (SELECT as_of FROM logopt.params)
 QUALIFY r IS NOT NULL;
 
 -- Monthly log return = sum of daily log returns within the month, restricted
@@ -13,7 +14,7 @@ QUALIFY r IS NOT NULL;
 CREATE OR REPLACE TABLE logopt.monthly_returns AS
 SELECT ticker, DATE_TRUNC(date, MONTH) AS month, SUM(r) AS r, COUNT(*) AS n_days
 FROM logopt.log_returns
-WHERE date >= DATE_ADD(DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 10 YEAR), MONTH),
+WHERE date >= DATE_ADD(DATE_TRUNC(DATE_SUB((SELECT as_of FROM logopt.params), INTERVAL 10 YEAR), MONTH),
                        INTERVAL 1 MONTH)
-  AND date < DATE_TRUNC(CURRENT_DATE(), MONTH)
+  AND date < DATE_TRUNC((SELECT as_of FROM logopt.params), MONTH)
 GROUP BY ticker, month;
