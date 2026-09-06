@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log-Optimal Portfolio: Preliminary Tests</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#d9d9d9; --band:#f4f4f2; --accent:#2b4c7e; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); max-width: 860px; margin: 2.5rem auto; padding: 0 1.25rem; background:#fff; }
+  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid var(--line); padding-bottom: .25rem; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 1.5rem; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0 1rem; font-size: .92rem; }
+  th, td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: var(--band); font-weight: 600; }
+  caption { text-align: left; font-weight: 600; caption-side: top; padding-bottom: .3rem; }
+  .note { background: var(--band); border-left: 3px solid var(--accent); padding: .6rem .9rem; margin: 1rem 0; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88em; }
+  ul { padding-left: 1.2rem; }
+  li { margin: .25rem 0; }
+</style>
+</head>
+<body>
+
+<h1>Log-Optimal Portfolio: Preliminary Tests</h1>
+<div class="meta">Ten S&amp;P 500 tickers selected in BigQuery, backtested in Python. Data: yfinance daily adjusted closes, current S&amp;P 500 constituents, 2000 to 2026-09-04. Repository: <code>BigCandyBunny/log-optimal-portfolio</code>, commit <code>ee25a5f</code>. Date: 2026-09-06.</div>
+
+<h2>1. Method</h2>
+<ul>
+  <li><strong>Selection (BigQuery SQL).</strong> Universe filter: ten years of history, average dollar volume above $50M, 99 % of trading days present, no 20-day loss worse than −39 %. Monthly log returns, standardised per ticker, clustered by BigQuery ML k-means into ten return drivers. One ticker per cluster, ranked by single-asset log growth <code>μ − σ²/2</code>. All steps read an as-of date, so a historical cutoff gives a selection with no look-ahead.</li>
+  <li><strong>Weights (Python, cvxpy).</strong> Exact log-optimal: maximise mean log(1 + R·w) subject to long-only, fully invested, 0.3 cap per asset. Fractional Kelly blends the result with cash. Refit monthly on a trailing five-year window.</li>
+  <li><strong>Backtest.</strong> Walk-forward, daily. All strategies start trading on the same date, after the first five-year window. Rebalance when any weight drifts more than the threshold from target; cost 10 bp of traded notional. Comparators: buy-and-hold, equal-weight constant-rebalanced, Cover's universal portfolio (Dirichlet Monte Carlo over the simplex).</li>
+</ul>
+
+<h2>2. Two selections</h2>
+<table>
+  <caption>Tickers by selection cutoff</caption>
+  <tr><th>Cutoff</th><th style="text-align:left">Ten tickers</th><th>Max pairwise ρ (monthly)</th></tr>
+  <tr><td>2026-09-06 (hindsight)</td><td style="text-align:left">FTNT, MRK, CIEN, LLY, VRTX, NVDA, VZ, NEE, CASY, REGN</td><td>0.45</td></tr>
+  <tr><td>2017-01-01 (out of sample)</td><td style="text-align:left">ROST, MCD, DGX, MA, GIS, ADP, MO, ADM, DHR, BDX</td><td>0.50</td></tr>
+</table>
+<p>The two sets share no names. The hindsight screen is dominated by 2017 to 2026 growth winners; the 2017 screen picked the low-volatility compounders of 2007 to 2016.</p>
+
+<h2>3. Results, test period 2017-01-03 to 2026-09-04</h2>
+<table>
+  <caption>Half-Kelly (0.5), cap 0.3, threshold 5 %, cost 10 bp. Annualised log growth.</caption>
+  <tr><th>Strategy</th><th>Hindsight ten</th><th>2017-cutoff ten</th><th>Max drawdown (2017 set)</th></tr>
+  <tr><td>Buy and hold</td><td>0.293</td><td>0.110</td><td>−0.34</td></tr>
+  <tr><td>Equal weight, 5 % threshold</td><td>0.261</td><td>0.117</td><td>−0.33</td></tr>
+  <tr><td>Cover universal</td><td>0.270</td><td>0.119</td><td>−0.33</td></tr>
+  <tr><td>Log-optimal, half-Kelly</td><td>0.196</td><td>0.064</td><td>−0.20</td></tr>
+  <tr><td>Log-optimal, full Kelly</td><td>0.357</td><td>0.123</td><td>−0.37</td></tr>
+  <tr><td>Equal weight of all 469 survivors</td><td colspan="2" style="text-align:center">0.160</td><td></td></tr>
+</table>
+<div class="note">100,000 invested at half-Kelly for five years: 266,000 on the hindsight set, 138,000 on the 2017 set. The out-of-sample figure is the one to plan around, and it is still inflated by survivorship (see section 6).</div>
+
+<h2>4. Rebalance threshold</h2>
+<table>
+  <caption>Log-optimal, half-Kelly, hindsight set, 10 bp</caption>
+  <tr><th>Threshold</th><th>Log growth/yr</th><th>Rebalances/yr</th><th>Turnover/yr</th><th>Max drawdown</th></tr>
+  <tr><td>0 % (daily)</td><td>0.189</td><td>252</td><td>1.73</td><td>−0.178</td></tr>
+  <tr><td>3 %</td><td>0.189</td><td>11</td><td>0.68</td><td>−0.178</td></tr>
+  <tr><td>5 %</td><td>0.196</td><td>6</td><td>0.58</td><td>−0.177</td></tr>
+  <tr><td>10 %</td><td>0.187</td><td>1.8</td><td>0.32</td><td>−0.179</td></tr>
+  <tr><td>20 %</td><td>0.180</td><td>0.6</td><td>0.21</td><td>−0.269</td></tr>
+</table>
+<p>Flat from 0 % to 15 %; 5 % ranks first in both halves of the sample but by under one point. Cost of 5 vs 30 bp moves growth by at most 0.3 points. The only real signal is the cliff above 15 %, where drift forfeits the rebalancing gain and drawdown jumps. Rebalancing is drift-triggered; there is no scheduled daily sell-winners-buy-losers.</p>
+
+<h2>5. Kelly fraction</h2>
+<table>
+  <caption>Log-optimal, cap 0.3, threshold 5 %, 10 bp. Hindsight set / 2017 set.</caption>
+  <tr><th>Fraction</th><th>Log growth/yr</th><th>Vol/yr</th><th>Max drawdown</th><th>Growth per vol</th></tr>
+  <tr><td>0.25</td><td>0.098 / 0.036</td><td>0.074 / —</td><td>−0.09 / −0.10</td><td>1.33</td></tr>
+  <tr><td>0.50</td><td>0.196 / 0.064</td><td>0.151 / 0.099</td><td>−0.18 / −0.20</td><td>1.30</td></tr>
+  <tr><td>0.75</td><td>0.281 / —</td><td>0.224 / —</td><td>−0.25 / —</td><td>1.26</td></tr>
+  <tr><td>1.00</td><td>0.357 / 0.123</td><td>0.298 / —</td><td>−0.33 / −0.37</td><td>1.20</td></tr>
+</table>
+<p>No interior optimum. The capped, fully invested portfolio sits at about a fifth of its Kelly leverage (implied 5.3× on the hindsight sample, which is itself an in-sample figure), so growth scales linearly with the fraction and the fraction is a drawdown dial, not a growth dial. Full-sample log-optimal weights hit the 0.3 cap on three names with six at zero: the cap, not diversification, keeps it a ten-stock portfolio.</p>
+
+<h2>6. Findings</h2>
+<ul>
+  <li><strong>Selection added nothing out of sample.</strong> The 2017 ten did 0.117 fully invested against 0.160 for an equal-weight basket of every survivor. Consistent with the research note that selection matters less than sizing and discipline.</li>
+  <li><strong>Log-optimal weighting did not beat equal weight on growth</strong> in either sample; its consistent win is drawdown, roughly −0.20 against −0.33 at half-Kelly.</li>
+  <li><strong>Cover's universal portfolio tracks equal weight</strong>, as expected with ten assets and ten years: its regret bound converges slowly.</li>
+  <li><strong>Costs and threshold are second-order</strong> at this turnover. Estimation error in μ dominates everything.</li>
+  <li><strong>Survivorship bias remains in both runs.</strong> All 503 candidates are today's constituents, so even the 2017 screen saw only names that lived to 2026. Every growth figure above is an upper bound.</li>
+</ul>
+
+<h2>7. Fixes made along the way</h2>
+<ul>
+  <li>Strategies were measured from different start dates (buy-and-hold from 2012, log-optimal from 2017); now aligned.</li>
+  <li>Clarabel reported inaccurate solutions on 4 of 117 monthly windows because the growth surface is flat near the optimum; tolerances set to 1e-6, all windows clean, weights moved by under 3e-3.</li>
+  <li>The SQL keyed on <code>CURRENT_DATE()</code>, making every selection in-sample; it now reads an as-of parameter.</li>
+  <li>BigQuery's 4,000-partition cap forced monthly instead of daily partitions once history was extended to 2000.</li>
+</ul>
+
+<h2>8. Next steps</h2>
+<ul>
+  <li>Point-in-time S&amp;P 500 membership to remove survivorship bias from the candidate pool.</li>
+  <li>Backtest on the IBKR export rather than yfinance, and reconcile the two.</li>
+  <li>Rolling re-selection (annual cluster refresh, as the research suggests) instead of a single cutoff.</li>
+  <li>Decide the Kelly fraction from the drawdown to be tolerated; 0.5 is the working default.</li>
+</ul>
+
+</body>
+</html>
