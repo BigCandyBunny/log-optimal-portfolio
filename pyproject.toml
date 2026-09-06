@@ -1,0 +1,47 @@
+[project]
+name = "logopt"
+version = "0.1.0"
+description = "Cover log-optimal portfolio: BigQuery ticker selection, trading, backtest"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "scipy>=1.14",
+    "cvxpy>=1.6",
+    "clarabel>=0.9",
+    "google-cloud-bigquery>=3.25",
+    "db-dtypes>=1.3",
+    "yfinance>=0.2.50",
+    "lxml>=5",
+    "jupyter>=1.1",
+    "nbconvert>=7",
+    "matplotlib>=3.9",
+    "tabulate>=0.10.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "pyright>=1.1.380"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["logopt"]
+
+[tool.ruff]
+line-length = 88
+extend-exclude = ["notebooks"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "W"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["logopt", "scripts", "tests", "trade.py"]
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

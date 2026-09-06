@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+*.parquet
+!tests/fixtures/*.parquet
+.ipynb_checkpoints/
+notebooks/*_files/
+.pytest_cache/
+.ruff_cache/
+orders.csv
