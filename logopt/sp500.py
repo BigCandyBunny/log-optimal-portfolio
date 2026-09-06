@@ -6,10 +6,14 @@ Author: Leif Naess
 from __future__ import annotations
 
 import logging
+import urllib.request
+from io import StringIO
 
 import pandas as pd
 
 WIKI_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
+# Wikipedia returns 403 to the default urllib agent.
+USER_AGENT = "logopt/0.1 (leif.naess@justresults.no)"
 logger = logging.getLogger(__name__)
 
 
@@ -28,8 +32,11 @@ def constituents() -> list[str]:
 
     Author: Leif Naess
     """
+    req = urllib.request.Request(WIKI_URL, headers={"User-Agent": USER_AGENT})
     try:
-        tables = pd.read_html(WIKI_URL)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            html = resp.read().decode("utf-8")
+        tables = pd.read_html(StringIO(html))
     except (ValueError, OSError) as exc:
         raise SP500Error(f"cannot read {WIKI_URL}: {exc}") from exc
     table = next((t for t in tables if "Symbol" in t.columns), None)
