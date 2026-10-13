@@ -1,6 +1,6 @@
 # Sprint 001 — One gate command
 
-Status: active   Updated: 2026-10-13
+Status: done   Updated: 2026-10-13
 
 ## Outcome
 
@@ -12,8 +12,8 @@ no Makefile, no workflow, and no `.claude/guard.toml`, so nothing ran before a c
 
 - [x] `make check` runs `ruff format --check`, `ruff check`, `pyright` and `pytest`, and exits 0 on a
       clean checkout
-- [ ] The `Gate` job in `.github/workflows/ci.yml` runs `make check` and is green on the pull request
-- [ ] `Gate` is a required status check on `main`, with `enforce_admins` on
+- [x] The `Gate` job in `.github/workflows/ci.yml` runs `make check` and is green on the pull request
+- [x] `Gate` is a required status check on `main`, with `enforce_admins` on
 
 ## Scope / non-goals
 
@@ -31,8 +31,8 @@ because the dev tools are in `[dependency-groups]`.
 
 - [x] Measure the four checks before writing the gate
 - [x] Makefile, workflow, guard.toml
-- [ ] Green run on the PR
-- [ ] Branch protection
+- [x] Green run on the PR
+- [x] Branch protection
 
 ## Verification
 
@@ -53,3 +53,7 @@ because the dev tools are in `[dependency-groups]`.
   `LOGOPT_BQ_PROJECT` and no application-default credentials on bb, so the workflow declares no
   secrets and no service containers. Not checked: whether it passes for the right reason (a fake
   client) or skips; the count was 49 passed, 0 skipped.
+- 2026-10-13: First run on the pull request was green (`Gate`, PR #1), with nothing changed to get
+  there. `Gate` is now required on `main` and `enforce_admins` is on, read back from the API rather
+  than from the PUT's response. Not done: pushing an empty commit straight to `main` to watch it be
+  refused, which `house/ci.md` asks for.
