@@ -1,5 +1,8 @@
 @~/.claude/house/python.md
 @~/.claude/house/git.md
+@~/.claude/house/sdd.md           sprint specs
+@~/.claude/house/enforcement.md   the hooks behind .claude/guard.toml
+@~/.claude/house/ci.md            the gate contract
 
 # log-opt
 

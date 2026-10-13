@@ -1,0 +1,30 @@
+# The four guard sections for this repo.
+#
+# Since 2026-10-13 guard.py refuses a repo with code that has not declared
+# itself: a missing section switched its hook off silently, which is how
+# modern-statarb shipped a 50-file port on 2026-10-12 with no sprint, no
+# test-first and no review. See ~/.claude/house/enforcement.md.
+
+[tdd]
+# "." guards every .py: logopt/, scripts/ and trade.py at the root, which writes
+# the order list.
+source = ["."]
+
+[spec]
+# A behaviour-changing commit needs a sprint that is `Status: active` and whose
+# Decisions & learnings log was updated this session. No sprint exists yet:
+# create one with /sprint new and promote it before the first source edit.
+dir = "specs"
+# What changes NO behaviour, never a list of what counts as code.
+exempt = ["*.md", "specs/*", "tests/*", "test_*.py", "*_test.py", ".claude/*", ".gitignore"]
+
+[review]
+# `git push` carrying any of these needs a FINISHED adversary review this
+# session. The estimator, the optimizer and the order writer: a plausible wrong
+# weight here becomes a position.
+paths = ["logopt/*", "scripts/*", "trade.py"]
+agents = ["adversary"]
+
+[ci]
+# The one gate. .github/workflows/ci.yml runs the same target.
+gate = "make check"
