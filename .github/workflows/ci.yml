@@ -1,0 +1,39 @@
+# CI — log-opt.
+#
+# The gate is `make check`, and the `guard.py ci` pre-push hook runs the same
+# command via [ci] gate in .claude/guard.toml. One list, two callers. A step
+# here that no make target reproduces has forked the gate; fix the target.
+#
+# See ~/.claude/house/ci.md for why each pinned thing is pinned.
+name: CI
+
+on:
+  # No branch filter on pull_request: four repos in this estate still default to
+  # `master`, and a `[main]` filter silently runs nothing on those.
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          # 3.12, because pyproject.toml pins `requires-python = ">=3.12,<3.13"`
+          # and .python-version says 3.12. There is no Dockerfile to match.
+          python-version: "3.12"
+
+      # No `--extra dev`: the dev tools are in [dependency-groups], which
+      # `uv sync` installs by default.
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # The gate. One command, the same one the pre-push hook runs.
+      - name: Gate
+        run: make check
